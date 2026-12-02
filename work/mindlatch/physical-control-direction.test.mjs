@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const appSource=await readFile(new URL('../../outputs/mindlatch-trial/app.js',import.meta.url),'utf8');
-const rendererSource=await readFile(new URL('../../outputs/mindlatch-trial/controls-3d.js',import.meta.url),'utf8');
+const appSource=await readFile(new URL('../../outputs/mindlatch-maintained/app.js',import.meta.url),'utf8');
+const rendererSource=await readFile(new URL('../../outputs/mindlatch-maintained/controls-3d.js',import.meta.url),'utf8');
 
 // Execute the actual installed registration/gesture code, not a reimplementation
 // of the angle conversion. These stubs supply DOM/input boundaries only.
@@ -19,7 +19,7 @@ function controlHarness(){
   const context=vm.createContext({pairMode:'suggest',breadth:65,
     document:{querySelector:selector=>selector.includes('lever')?lever:dial,querySelectorAll:()=>indicators},
     $:()=>({value:'65'}),pairs(){}});
-  const start=appSource.indexOf("const modes=['nearby','suggest','manual'];");
+  const start=appSource.indexOf("const modes=['nearby','suggest','manual']");
   const end=appSource.indexOf("$('search').addEventListener",start);
   assert.ok(start>=0&&end>start,'production gesture registration seam must exist');
   vm.runInContext(appSource.slice(start,end),context);
@@ -44,6 +44,7 @@ test('reversal uses original drag detent; crossing the atan2 branch keeps direct
 
 test('tap, keyboard, cancellation and pointer ownership retain their existing semantics',()=>{
   const tap=controlHarness();tap.emit('pointerdown');tap.emit('pointerup');assert.equal(tap.mode(),'manual');
+  tap.emit('pointerdown');tap.emit('pointerup');assert.equal(tap.mode(),'suggest');
   tap.emit('pointerdown');tap.emit('pointerup');assert.equal(tap.mode(),'nearby');
   tap.emit('keydown',50,10,{key:'ArrowRight'});assert.equal(tap.mode(),'suggest');
   tap.emit('keydown',50,10,{key:'ArrowLeft'});assert.equal(tap.mode(),'nearby');
@@ -92,15 +93,22 @@ test('production rendered mode angles follow the same physical direction as ordi
 
 test('repeat current navigation is inert while a genuine destination still works',()=>{
   let scrolls=0,historyWrites=0,refreshes=0,stashes=0;
-  const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,scrollIntoView(){scrolls++;}});return nodes.get(id);};
-  const context=vm.createContext({destination:null,view:'capture',$,stashEditor(){stashes++;},library(){refreshes++;},editor(){},connections(){},announce(){},history:{replaceState(){historyWrites++;}},document:{querySelectorAll(){return[];}}});
-  const start=appSource.indexOf('function navigate(next,skipStash=false){'),end=appSource.indexOf('function openNote(id){',start);
+  const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,{id,hidden:false,scrollIntoView(){scrolls++;}});return nodes.get(id);};
+  const context=vm.createContext({destination:null,view:'capture',manualNavigation:false,travel:0,modeReveal:null,
+    reduced:{matches:true},location:{hash:''},bench:{classList:{contains:()=>false}},
+    clearInk(){},indicate(){},cancelAnimationFrame(){},
+    changeMode(next){context.view=next;$('capture-view').hidden=next==='library';$('library-view').hidden=next!=='library';},
+    reveal(el){if(el&&el!==$('capture-pad')&&el!==$('library-view'))el.scrollIntoView();},
+    $,stashEditor(){stashes++;},library(){refreshes++;},editor(){},connections(){},announce(){},
+    history:{replaceState(s,t,u){historyWrites++;context.location.hash=u;},pushState(s,t,u){historyWrites++;context.location.hash=u;}},
+    document:{querySelector:()=>$('capture-pad'),querySelectorAll(){return[];}}});
+  const start=appSource.indexOf('function navigate(next,skipStash=false'),end=appSource.indexOf('// One transition owns',start);
   assert.ok(start>=0&&end>start);vm.runInContext(appSource.slice(start,end),context);
   vm.runInContext("navigate('replay');navigate('replay');navigate('replay')",context);
-  assert.equal(scrolls,1);assert.equal(historyWrites,1);assert.equal(stashes,1);
+  assert.equal(scrolls,1);assert.equal(historyWrites,1);assert.equal(stashes,3);
   vm.runInContext("navigate('capture');navigate('capture');navigate('library');navigate('library')",context);
   assert.equal(scrolls,1,'home activation does not introduce a new scroll');
-  assert.equal(historyWrites,3);assert.equal(refreshes,1,'the library refreshes on entry rather than on every repeat');
+  assert.equal(historyWrites,3);assert.equal(refreshes,2,'library refreshes on repeated explicit tab visits');
   assert.equal(nodes.get('capture-view').hidden,true);assert.equal(nodes.get('library-view').hidden,false);
 });
 
@@ -109,12 +117,13 @@ function openHarness(input='pointer',phone=true){
     scrollIntoView(options){calls.push({action:'scroll',target:'edit-form',options});},
     focus(options){calls.push({action:'focus',target:'edit-form',options});}};
   const text={focus(options){calls.push({action:'focus',target:'edit-text',options});}};
-  const context=vm.createContext({view:'capture',selected:'old',reduced:{matches:true},
+  const context=vm.createContext({view:'capture',selected:'old',reduced:{matches:true},inputEpoch:0,deletedEditor:null,
     $:id=>id==='edit-form'?form:text,document:{documentElement:{dataset:{input}}},
+    note:()=>true,clearInk(){},replaceInk:(el,fn)=>fn(),reveal:el=>el.scrollIntoView({block:'start',behavior:'instant'}),
     matchMedia:()=>({matches:phone}),stashEditor(){calls.push({action:'stash'});},
     navigate(){form.hidden=false;},editor(){},library(){},connections(){}});
   const start=appSource.indexOf('function openNote(id){');
-  const end=appSource.indexOf('function library(){',start);
+  const end=appSource.indexOf('// Manual interaction owns',start);
   assert.ok(start>=0&&end>start,'production open-note seam must exist');
   vm.runInContext(appSource.slice(start,end),context);vm.runInContext("openNote('destination')",context);
   return {calls,form,selected:vm.runInContext('selected',context)};

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 // Load the exact browser ES module without requiring a project-wide package.json.
-const source = await readFile(new URL('../../outputs/mindlatch/notes-core.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../outputs/mindlatch-maintained/notes-core.js', import.meta.url), 'utf8');
 const { createNotesCore } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 function storage(initial) {
   const values = new Map(initial ? [['mindlatch.notes.v1', initial]] : []);
