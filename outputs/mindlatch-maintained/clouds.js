@@ -6,7 +6,7 @@ export async function mountClouds(){
   const canvas=document.createElement('canvas');canvas.className='cloud-sky';canvas.setAttribute('aria-hidden','true');
   const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)return;
   const image=new Image();image.src=new URL('./assets/replay-landscape.png',import.meta.url).href;
-  const photographed=new Image();photographed.src=new URL('../mindlatch/assets/replay-landscape.png',import.meta.url).href;
+  const photographed=new Image();photographed.src=new URL('./assets/replay-landscape-photographed.png',import.meta.url).href;
   try{await Promise.all([image.decode(),photographed.decode()]);}catch{return;}
   // A source-bound skyline trace defines one continuous matte, including the
   // hazy distant ridge. Mountain interiors never depend on a per-pixel hue guess.

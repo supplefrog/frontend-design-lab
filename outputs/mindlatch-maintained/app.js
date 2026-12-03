@@ -396,4 +396,4 @@ window.addEventListener('pageshow',()=>{pageSuspended=false;if(!pageClosed){morp
 $('capture-view').classList.add('mode-active');$('pair-controls').classList.add('mode-active');bench.dataset.mode='capture';
 refresh();editor();paintMorph(0);navigate(['library','pair','replay'].includes(location.hash.slice(1))?location.hash.slice(1):'capture',false,'replace');
 import('./controls-3d.js?v=table-dial-demo-v1').then(({mountInstrumentControls})=>mountInstrumentControls()).then(renderer=>{if(pageClosed)renderer?.dispose?.();else {controlsRenderer=renderer;if(!renderer){document.documentElement.dataset.controls='fallback';document.body.dataset.materialRenderer='fallback';}}}).catch(()=>{document.documentElement.dataset.controls='fallback';document.body.dataset.materialRenderer='fallback';});
-import('./clouds.js?v=cloud-p5-plate-r35').then(({mountClouds})=>{if(!pageClosed)return mountClouds();}).catch(()=>{});
+import('./clouds.js?v=cloud-p5-plate-r36').then(({mountClouds})=>{if(!pageClosed)return mountClouds();}).catch(()=>{});
